@@ -4,34 +4,30 @@ var urls = [
   // Astral
   "https://docs.astral.sh/",
   "https://cdn.usefathom.com/",
-  //
-  "https://blog.getzep.com/",
+  // zep
+  "*.getzep.com",
   // mem0
   "https://docs.mem0.ai/",
   "https://js.intercomcdn.com",
   "https://mango.mem0.ai",
   // openwebui
   "https://openwebui.com/",
-  "https://api.openwebui.com",
+  "*.openwebui.com",
   // Modal
   "https://modal.com/",
   //
   "https://adguard-vpn.com/",
-  // "https://gitlab.com/",
-  //
-  "https://www.atlassian.com/",
+  // Atlassian
   "https://atlassian.com/",
+  "*.atlassian.com",
   //
   "https://httptoolkit.com/",
   //
   "https://www.canva.com/",
-  //
-  "https://ru.linkedin.com/",
+  // linkedin
   "https://linkedin.com/",
-  "https://px.ads.linkedin.com",
-  "https://platform.linkedin.com",
+  "*.linkedin.com",
   "https://ib.adnxs.com",
-  "https://business.linkedin.com",
   //
   "https://qoder.com/",
   // Onlinesim
@@ -47,56 +43,36 @@ var urls = [
   "https://redis.io/",
   // coursera
   "https://www.coursera.org/",
-  // notebookml
+  // notebooklm / copilot / gemini
   "https://notebooklm.google/",
-  // copilot
   "https://copilot.microsoft.com/",
-  // gemini
   "https://gemini.google.com/",
-  // chathpt
-  "https://sora.chatgpt.com/",
+  // openai
   "https://chatgpt.com/",
-  "https://ab.chatgpt.com/",
-  "https://chat.openai.com",
-  "https://labs.openai.com",
-  "https://videos.openai.com/",
-  "https://platform.openai.com",
-  "https://auth0.openai.com",
-  "https://auth.openai.com",
-  "https://api.openai.com",
+  "*.chatgpt.com",
+  "*.openai.com",
   "https://myip.ru",
   "https://cdn.oaistatic.com",
-  "https://openaiapi-site.azureedge.net/public-assets/d/aed59725be/manifest.json",
+  "https://openaiapi-site.azureedge.net",
   "https://files.oaiusercontent.com/",
   // swagger
   "https://swagger.io/",
   // medium
-  "https://alex-ber.medium.com/",
   "https://medium.com/",
-  "https://cdn-client.medium.com/",
-  "https://glyph.medium.com/",
-  "https://miro.medium.com/",
+  "*.medium.com",
   // ebay
   "https://www.ebay.com/",
-  // rutracker
+  // rutracker / 2ip / datacamp
   "https://rutracker.org",
-  // 2ip.ru
   "https://2ip.ru",
-  // datacamp
   "https://www.datacamp.com/",
-  // claude
-  "https://platform.claude.com/",
-  "http://platform.claude.com/",
-  "https://s-cdn.anthropic.com/",
-  "http://s-cdn.anthropic.com/",
-  "https://www.anthropic.com/",
-  "http://www.anthropic.com/",
-  "https://console.anthropic.com/",
-  "http://console.anthropic.com/",
+  // claude / anthropic
   "https://claude.ai/",
+  "*.claude.com",
+  "*.anthropic.com",
   // mongo
-  "https://www.mongodb.com/",
-  "https://mongodb.com/"
+  "https://mongodb.com/",
+  "*.mongodb.com",
 ];
 
 var tasks = urls.map((url) => {
@@ -107,15 +83,22 @@ function enableProxy(tasks) {
   script = "function FindProxyForURL(url, host) {\n";
 
   for (var task of tasks) {
-    proxy = new URL(task.proxy);
-    url = new URL(task.url);
-    var part =
-      `  if (host == '${url.hostname}')\n` +
-      `    return 'PROXY ${proxy.hostname}:${proxy.port}';\n`;
+    var proxyUrl = new URL(task.proxy);
+    var proxyStr = `'PROXY ${proxyUrl.hostname}:${proxyUrl.port}'`;
+    var part;
+
+    if (task.url.includes('*')) {
+      part =
+        `  if (shExpMatch(host, '${task.url}'))\n` +
+        `    return ${proxyStr};\n`;
+    } else {
+      var u = new URL(task.url);
+      part =
+        `  if (host == '${u.hostname}')\n` +
+        `    return ${proxyStr};\n`;
+    }
     script += part;
   }
-
-  proxy = new URL(proxy);
 
   script += "  return 'DIRECT';\n" + "}";
 
