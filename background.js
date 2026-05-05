@@ -1,6 +1,48 @@
 var proxy = "";
 
 var urls = [
+  // Astral
+  "https://docs.astral.sh/",
+  "https://cdn.usefathom.com/",
+  //
+  "https://blog.getzep.com/",
+  // mem0
+  "https://docs.mem0.ai/",
+  "https://js.intercomcdn.com",
+  "https://mango.mem0.ai",
+  // openwebui
+  "https://openwebui.com/",
+  "https://api.openwebui.com",
+  // Modal
+  "https://modal.com/",
+  //
+  "https://adguard-vpn.com/",
+  // "https://gitlab.com/",
+  //
+  "https://www.atlassian.com/",
+  "https://atlassian.com/",
+  //
+  "https://httptoolkit.com/",
+  //
+  "https://www.canva.com/",
+  //
+  "https://ru.linkedin.com/",
+  "https://linkedin.com/",
+  "https://px.ads.linkedin.com",
+  "https://platform.linkedin.com",
+  "https://ib.adnxs.com",
+  "https://business.linkedin.com",
+  //
+  "https://qoder.com/",
+  // Onlinesim
+  "https://onlinesim.io/",
+  "https://onlinesim.space/",
+  //
+  "https://getoutline.org/",
+  //
+  "https://amnezia.org",
+  //
+  "https://allegro.pl/",
   // redis
   "https://redis.io/",
   // coursera
@@ -43,7 +85,14 @@ var urls = [
   // datacamp
   "https://www.datacamp.com/",
   // claude
+  "https://platform.claude.com/",
+  "http://platform.claude.com/",
+  "https://s-cdn.anthropic.com/",
+  "http://s-cdn.anthropic.com/",
   "https://www.anthropic.com/",
+  "http://www.anthropic.com/",
+  "https://console.anthropic.com/",
+  "http://console.anthropic.com/",
   "https://claude.ai/",
   // mongo
   "https://www.mongodb.com/",
