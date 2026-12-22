@@ -1,30 +1,58 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="ru">
 <head>
-    <title>Popup</title>
-    <style>
-        body {
-            min-width: 200px;
-            padding: 20px;
-            font-family: Arial, sans-serif;
-        }
-
-        button {
-            width: 100%;
-            padding: 10px;
-            margin: 5px 0;
-            font-size: 16px;
-        }
-    </style>
+  <meta charset="utf-8">
+  <title>aiChatsProxy</title>
+  <style>
+    body {
+      width: 300px;
+      margin: 0;
+      padding: 16px;
+      color: #192338;
+      font: 14px/1.4 system-ui, sans-serif;
+    }
+    header, nav { display: flex; align-items: center; justify-content: space-between; }
+    header { margin-bottom: 16px; }
+    strong { font-size: 16px; letter-spacing: -.4px; }
+    button {
+      padding: 8px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font: 600 13px system-ui, sans-serif;
+    }
+    button:enabled:hover { background: #e2e8f0; }
+    nav { padding: 4px; background: #f1f4f8; border-radius: 10px; }
+    nav button { flex: 1; }
+    nav [aria-pressed="true"] { color: white; background: #526071; }
+    #proxy[aria-pressed="true"], #site { color: white; background: #06775c; }
+    #proxyman[aria-pressed="true"] { background: #6741bc; }
+    #site { width: 100%; margin-top: 12px; }
+    #site:hover { background: #075e4b; }
+    #site.remove { color: #923320; background: #fff0eb; }
+    #host { display: block; margin-top: 18px; overflow-wrap: anywhere; }
+    #description, #reload { color: #526071; font-size: 12px; }
+    #description { margin-top: 4px; }
+    #error { color: #923320; }
+    #error:not(:empty) { margin-top: 10px; }
+  </style>
 </head>
-
 <body>
-    <button id="enable">Enable</button>
-    <button id="disable">Disable</button>
-    <button id="redirectToProxyman">Redirect To Proxyman</button>
-    <button id="reload">Reload</button>
-    <script src="popup.js"></script>
+  <header>
+    <strong>aiChatsProxy</strong>
+    <button id="reload">Перезагрузить</button>
+  </header>
+  <nav aria-label="Режим">
+    <button id="off" disabled>Выкл</button>
+    <button id="proxy" disabled>Proxy</button>
+    <button id="proxyman" disabled>Proxyman</button>
+  </nav>
+  <b id="host"></b>
+  <div id="description" role="status"></div>
+  <button id="site" hidden></button>
+  <div id="error" role="alert"></div>
+  <script src="popup.js"></script>
 </body>
-
 </html>

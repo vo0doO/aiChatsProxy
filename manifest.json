@@ -3,7 +3,8 @@
     "manifest_version": 3,
     "name": "aiChatsProxy",
     "background": {
-        "service_worker": "background.js"
+        "service_worker": "background.js",
+        "type": "module"
     },
     "permissions": [
         "proxy",
@@ -19,7 +20,7 @@
         "https://*/*"
     ],
     "action": {
-        "default_title": "Click Me",
+        "default_title": "aiChatsProxy",
         "default_popup": "./popup.html"
     }
 }
