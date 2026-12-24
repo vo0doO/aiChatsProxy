@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Домены Proxy · aiChatsProxy</title>
+  <link rel="stylesheet" href="domains.css">
+  <script type="module" src="domain-list.js"></script>
+</head>
+<body>
+  <header>
+    <div class="heading">
+      <h1>Домены Proxy</h1>
+      <div class="actions">
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <button id="import" title="Добавить домены из JSON в мой список">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M3 12v5h14v-5"/></svg>
+          Импорт
+        </button>
+        <button id="export" title="Сохранить мои домены в JSON" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M3 12v5h14v-5"/></svg>
+          Экспорт
+        </button>
+      </div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="m13 13 4.5 4.5"/></svg>
+      <input id="search" type="search" aria-label="Поиск по домену" placeholder="Найти домен" autofocus>
+    </label>
+    <nav aria-label="Фильтр по списку">
+      <button value="all" aria-pressed="true">Все <span></span></button>
+      <button value="personal" aria-pressed="false">Мои <span></span></button>
+      <button value="preset" aria-pressed="false">Основные <span></span></button>
+    </nav>
+  </header>
+  <main>
+    <table>
+      <thead>
+        <tr><th>Домен</th><th>Действие правила</th><th>Список</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="empty" hidden></p>
+  </main>
+  <footer>
+    <form id="add-domain">
+      <label for="domain">Добавить в «Мои»</label>
+      <div class="actions">
+        <input id="domain" placeholder="Домен или ссылка, например orca.dev" autocomplete="off" spellcheck="false" required>
+        <button id="add" type="submit">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14"/></svg>
+          Добавить
+        </button>
+      </div>
+    </form>
+    <div id="status" role="status"></div>
+    <div class="hint">Экспорт в JSON сохраняет только ваши домены. Импорт дополняет список.</div>
+  </footer>
+</body>
+</html>

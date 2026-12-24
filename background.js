@@ -1,269 +1,150 @@
-var proxy = "";
+import { createProxyScript, matchesDomain } from "./routing.js";
+import { mergeDomainBackup } from "./domain-backup.js";
 
-var urls = [
-  "*.openspec.dev",
-  "*.posthog.com",
-  "https://play.google.com",
-  "*.cloudflare.com",
-  "*.scrum.org",
-  "https://2ip.io",
-  // "*.arbitr.ru",
-  "*.rutracker.net",
-  "*.substack.com",
-  "*.x.com",
-  // miro
-  // "*.miro.com",
-  "*.herdr.dev/",
-  "*.enforce.dev",
-  "*.readme.io",
-  // end miro
-  "*.danfimov.com",
-  "*.pre-commit.com",
-  "https://pre-commit.com/",
-  "*.litellm-agent-platform.ai",
-  "*.litellm.ai",
-  "*.itch.io",
-  "*.proxy6.net",
-  "*.px6.me",
-  "*.neo4j.io",
-  "*.proton.me",
-  "*.skilljar.com",
-  "*.polyhaven.com",
-  "*.api.vector.co",
-  "*.qualtrics.com",
-  "*.poly.pizza",
-  "*.intercomcdn.com",
-  "*.intercom.help",
-  "*.claudeusercontent.com",
-  // "*youtube.com",
-  // "*youtube.be",
-  // Astral
-  "https://docs.astral.sh/",
-  "https://cdn.usefathom.com/",
-  // zep
-  "*.getzep.com",
-  // mem0
-  "https://docs.mem0.ai/",
-  "https://js.intercomcdn.com",
-  "https://mango.mem0.ai",
-  // openwebui
-  "https://openwebui.com/",
-  "*.openwebui.com",
-  // Modal
-  "https://modal.com/",
-  //
-  "https://adguard-vpn.com/",
-  // Atlassian
-  "https://atlassian.com/",
-  "*.atlassian.com",
-  //
-  "https://httptoolkit.com/",
-  //
-  "https://www.canva.com/",
-  // linkedin
-  "https://linkedin.com/",
-  "*.linkedin.com",
-  "https://ib.adnxs.com",
-  //
-  "https://qoder.com/",
-  // Onlinesim
-  "https://onlinesim.io/",
-  "https://onlinesim.space/",
-  //
-  "https://getoutline.org/",
-  //
-  "https://amnezia.org",
-  //
-  "https://allegro.pl/",
-  // redis
-  "https://redis.io/",
-  // coursera
-  "https://www.coursera.org/",
-  // notebooklm / copilot / gemini
-  "https://notebooklm.google/",
-  "https://copilot.microsoft.com/",
-  "https://gemini.google.com/",
-  // openai
-  "https://chatgpt.com/",
-  "*.chatgpt.com",
-  "*.openai.com",
-  "*.oaiusercontent.com",
-  "https://cdn.oaistatic.com",
-  "https://openaiapi-site.azureedge.net",
-  // swagger
-  "https://swagger.io/",
-  // medium
-  "https://medium.com/",
-  "*.medium.com",
-  // ebay
-  "https://www.ebay.com/",
-  // rutracker / 2ip / datacamp
-  "https://rutracker.org",
-  "https://2ip.ru",
-  "https://www.datacamp.com/",
-  // claude / anthropic
-  "https://claude.ai/",
-  "*.claude.com",
-  "*.anthropic.com",
-  // mongo
-  "https://mongodb.com/",
-  "*.mongodb.com",
-];
+const proxymanRoute = "PROXY 192.168.0.164:9090; DIRECT";
+const badges = {
+  proxy: { text: "ON", color: "#06775c", title: "Proxy по списку сайтов" },
+  proxyman: { text: "PM", color: "#6741bc", title: "Proxyman" },
+  off: { text: "OFF", color: "#526071", title: "Настройки Chrome" },
+};
 
-var tasks = urls.map((url) => {
-  return { url: url, proxy: proxy };
+const maxRememberedRequests = 256;
+const attemptedRequests = new Set();
+let proxyConfig;
+let actionQueue = Promise.resolve();
+
+chrome.webRequest.onAuthRequired.addListener(
+  (details, respond) => {
+    if (!details.isProxy) return respond({});
+    authorizeProxy(details).then(respond, () => respond({}));
+  },
+  { urls: ["<all_urls>"] },
+  ["asyncBlocking"]
+);
+
+chrome.proxy.settings.onChange.addListener(updateBadge);
+chrome.runtime.onStartup.addListener(updateBadge);
+chrome.runtime.onInstalled.addListener(refreshSettings);
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  const fromList = sender.url === chrome.runtime.getURL("domains.html") && ["import", "add"].includes(message.action);
+  const fromPopup = sender.url === chrome.runtime.getURL("popup.html") && message.action !== "import";
+  if (!fromList && !fromPopup) return;
+  actionQueue = actionQueue
+    .then(() => handleAction(message))
+    .then(respond, error => respond({ error: error.message }));
+  return true;
 });
 
-function enableProxy(tasks) {
-  script = "function FindProxyForURL(url, host) {\n";
+async function readProxyConfig() {
+  if (proxyConfig) return proxyConfig;
 
-  for (var task of tasks) {
-    var proxyUrl = new URL(task.proxy);
-    var proxyStr = `'PROXY ${proxyUrl.hostname}:${proxyUrl.port}'`;
-    var part;
+  try {
+    const response = await fetch("proxy.local.json");
+    const { host, port, username = "", password = "" } = await response.json();
+    if (typeof host !== "string" || !/^[a-z0-9.-]+$/i.test(host)) throw new Error();
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
+    if (typeof username !== "string" || typeof password !== "string") throw new Error();
+    proxyConfig = { host: host.toLowerCase(), port, username, password };
+    return proxyConfig;
+  } catch {
+    throw new Error("Проверьте proxy.local.json. Образец — proxy.example.json.");
+  }
+}
 
-    if (task.url.includes('*')) {
-      part =
-        `  if (shExpMatch(host, '${task.url}'))\n` +
-        `    return ${proxyStr};\n`;
-    } else {
-      var u = new URL(task.url);
-      part =
-        `  if (host == '${u.hostname}')\n` +
-        `    return ${proxyStr};\n`;
-    }
-    script += part;
+async function authorizeProxy({ challenger, requestId }) {
+  const proxy = await readProxyConfig();
+  if (challenger.host !== proxy.host || challenger.port !== proxy.port || !proxy.username) return {};
+  if (await getMode() !== "proxy") return {};
+  if (attemptedRequests.has(requestId)) return { cancel: true };
+
+  if (attemptedRequests.size >= maxRememberedRequests) {
+    const oldestRequest = attemptedRequests.values().next().value;
+    attemptedRequests.delete(oldestRequest);
+  }
+  attemptedRequests.add(requestId);
+  return { authCredentials: { username: proxy.username, password: proxy.password } };
+}
+
+async function getMode() {
+  const { levelOfControl, value } = await chrome.proxy.settings.get({ incognito: false });
+  if (levelOfControl !== "controlled_by_this_extension" || value.mode !== "pac_script") return "off";
+  return value.pacScript.data.includes(proxymanRoute) ? "proxyman" : "proxy";
+}
+
+async function updateBadge() {
+  const mode = await getMode();
+  const { text, color, title } = badges[mode];
+  await Promise.all([
+    chrome.action.setBadgeBackgroundColor({ color }),
+    chrome.action.setBadgeText({ text }),
+    chrome.action.setTitle({ title: `aiChatsProxy · ${title}` }),
+  ]);
+  return mode;
+}
+
+async function setMode(mode, addedHosts) {
+  if (mode === "off") {
+    await chrome.proxy.settings.clear({ scope: "regular" });
+    return;
   }
 
-  script += "  return 'DIRECT';\n" + "}";
-
-  var config = {
-    mode: "pac_script",
-    pacScript: {
-      data: script,
-    },
-  };
-
-  chrome.proxy.settings.set(
-    {
-      value: config,
-      scope: "regular",
-    },
-    function () { }
-  );
-
-  chrome.proxy.settings.get(
-    {
-      incognito: false,
-    },
-    function (config) {
-      console.log(config);
-    }
-  );
+  const script = mode === "proxyman"
+    ? `function FindProxyForURL(url, host) { return "${proxymanRoute}"; }`
+    : createProxyScript(await readProxyConfig(), addedHosts);
+  await chrome.proxy.settings.set({
+    scope: "regular",
+    value: { mode: "pac_script", pacScript: { data: script } },
+  });
 }
 
-function setOnAuthListener() {
-  chrome.webRequest.onAuthRequired.addListener(
-    function callbackFn(details, cb) {
-      console.log(details.challenger.host);
-      var task = tasks.filter(
-        (task) => new URL(task.proxy).hostname == details.challenger.host
-      )[0];
-      var proxy = new URL(task.proxy);
-      cb({
-        authCredentials: {
-          username: proxy.username,
-          password: proxy.password,
-        },
-      });
-    },
-    {
-      urls: ["<all_urls>"],
-    },
-    ["asyncBlocking"]
-  );
+async function refreshSettings() {
+  const mode = await getMode();
+  const { addedHosts } = await chrome.storage.local.get({ addedHosts: [] });
+  if (mode !== "proxyman") await setMode(mode, addedHosts);
+  await updateBadge();
 }
 
-function disableProxy() {
+async function saveSites(sites, previousHosts) {
+  const proxyActive = await getMode() === "proxy";
+  if (proxyActive) await setMode("proxy", sites);
   try {
-    let config = {
-      mode: "direct",
-    };
-    setProxySettings(config);
-    return;
+    await chrome.storage.local.set({ addedHosts: [...sites] });
   } catch (error) {
+    if (proxyActive) await setMode("proxy", previousHosts);
     throw error;
   }
 }
 
-function getProxySettings() {
-  return chrome.proxy.settings.get(
-    {
-      incognito: false,
-    },
-    (config) => {
-      console.log(`Получен конфиг ${JSON.stringify(config)}`)
-      return config;
-    }
-  );
+async function handleAction({ action, host, backup }) {
+  const { addedHosts } = await chrome.storage.local.get({ addedHosts: [] });
+  if (action === "import") {
+    const merged = mergeDomainBackup(addedHosts, backup);
+    const imported = merged.size - addedHosts.length;
+    if (imported > 0) await saveSites(merged, addedHosts);
+    return { imported };
+  }
+
+  const sites = new Set(addedHosts);
+  const preset = matchesDomain(host);
+  const switchingMode = Object.hasOwn(badges, action);
+
+  if (switchingMode) {
+    await setMode(action, sites);
+  } else if (action === "add") {
+    if (preset) throw new Error(`${host} уже входит в основной список.`);
+    if (sites.has(host)) throw new Error(`${host} уже есть в вашем списке.`);
+    if (!host) throw new Error("Укажите домен.");
+    sites.add(host);
+    await saveSites(sites, addedHosts);
+  } else if (action === "remove") {
+    if (!host || preset) throw new Error("Этот адрес нельзя изменить.");
+    sites.delete(host);
+    await saveSites(sites, addedHosts);
+  }
+
+  const mode = await getMode();
+  if (switchingMode && mode !== action) {
+    throw new Error("Chrome не разрешил сменить режим прокси.");
+  }
+  return { mode, preset, added: sites.has(host) };
 }
-
-function setProxySettings(config) {
-  return chrome.proxy.settings.set({
-    value: config,
-    scope: "regular"
-  }, () => {
-    console.log(`Настройки прокси успешно установлены на ${JSON.stringify(config)}`)
-  }
-  )
-}
-
-function redirectToProxyman() {
-  const proxymanHost = "192.168.0.164";
-  const proxymanPort = "9090";
-  try {
-    const script = `
-    function FindProxyForURL(url, host) {
-      return 'PROXY ${proxymanHost}:${proxymanPort}; DIRECT';
-    }
-  `;
-
-    const config = {
-      mode: "pac_script",
-      pacScript: {
-        data: script,
-      },
-    };
-
-    setProxySettings(config);
-    console.log(`Трафик принудительно перенаправлен на Proxyman (${proxymanHost}:${proxymanPort}).`);
-  }
-  catch (e) {
-    console.error(`ОШИБКА перенаправления на Proxyman ${e}.`)
-  }
-}
-
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  switch (message.action) {
-    case "enable":
-      setOnAuthListener();
-      enableProxy(tasks);
-      break;
-    case "disable":
-      chrome.webRequest.onAuthRequired.removeListener();
-      disableProxy();
-      break;
-    case "redirectToProxyman":
-      chrome.webRequest.onAuthRequired.removeListener();
-      redirectToProxyman();
-      break;
-    case "reload":
-      chrome.webRequest.onAuthRequired.removeListener();
-      chrome.runtime.reload();
-      break;
-    default:
-      console.warn("Unknown message action:", message.action);
-  }
-});
-
-setOnAuthListener()
