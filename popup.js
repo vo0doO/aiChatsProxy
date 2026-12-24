@@ -9,6 +9,17 @@ for (const button of modes) {
 }
 site.addEventListener("click", () => requestAction(site.dataset.action));
 document.getElementById("reload").addEventListener("click", () => chrome.runtime.reload());
+document.getElementById("domains").addEventListener("click", openDomainList);
+
+async function openDomainList() {
+  const url = chrome.runtime.getURL("domains.html");
+  const [existing] = await chrome.tabs.query({ url, windowType: "popup" });
+  if (existing) {
+    await chrome.windows.update(existing.windowId, { focused: true });
+  } else {
+    await chrome.windows.create({ url, type: "popup", width: 720, height: 700 });
+  }
+}
 
 async function openPopup() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });

@@ -37,6 +37,15 @@
     #description { margin-top: 4px; }
     #error { color: #923320; }
     #error:not(:empty) { margin-top: 10px; }
+    #domains {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      border: 1px solid #dbe2e9;
+      padding: 9px 12px;
+    }
   </style>
 </head>
 <body>
@@ -52,6 +61,12 @@
   <b id="host"></b>
   <div id="description" role="status"></div>
   <button id="site" hidden></button>
+  <button id="domains">
+    Список доменов
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M6 3H2.5v10.5H13V10M8 2.5h5.5V8m0-5.5L7 9"/>
+    </svg>
+  </button>
   <div id="error" role="alert"></div>
   <script src="popup.js"></script>
 </body>

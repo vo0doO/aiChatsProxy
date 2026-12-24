@@ -1,4 +1,5 @@
 import { createProxyScript, matchesDomain } from "./routing.js";
+import { mergeDomainBackup } from "./domain-backup.js";
 
 const proxymanRoute = "PROXY 192.168.0.164:9090; DIRECT";
 const badges = {
@@ -10,6 +11,7 @@ const badges = {
 const maxRememberedRequests = 256;
 const attemptedRequests = new Set();
 let proxyConfig;
+let actionQueue = Promise.resolve();
 
 chrome.webRequest.onAuthRequired.addListener(
   (details, respond) => {
@@ -24,8 +26,12 @@ chrome.proxy.settings.onChange.addListener(updateBadge);
 chrome.runtime.onStartup.addListener(updateBadge);
 chrome.runtime.onInstalled.addListener(refreshSettings);
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.url !== chrome.runtime.getURL("popup.html")) return;
-  handleAction(message).then(respond, error => respond({ error: error.message }));
+  const fromList = sender.url === chrome.runtime.getURL("domains.html") && ["import", "add"].includes(message.action);
+  const fromPopup = sender.url === chrome.runtime.getURL("popup.html") && message.action !== "import";
+  if (!fromList && !fromPopup) return;
+  actionQueue = actionQueue
+    .then(() => handleAction(message))
+    .then(respond, error => respond({ error: error.message }));
   return true;
 });
 
@@ -98,20 +104,42 @@ async function refreshSettings() {
   await updateBadge();
 }
 
-async function handleAction({ action, host }) {
+async function saveSites(sites, previousHosts) {
+  const proxyActive = await getMode() === "proxy";
+  if (proxyActive) await setMode("proxy", sites);
+  try {
+    await chrome.storage.local.set({ addedHosts: [...sites] });
+  } catch (error) {
+    if (proxyActive) await setMode("proxy", previousHosts);
+    throw error;
+  }
+}
+
+async function handleAction({ action, host, backup }) {
   const { addedHosts } = await chrome.storage.local.get({ addedHosts: [] });
+  if (action === "import") {
+    const merged = mergeDomainBackup(addedHosts, backup);
+    const imported = merged.size - addedHosts.length;
+    if (imported > 0) await saveSites(merged, addedHosts);
+    return { imported };
+  }
+
   const sites = new Set(addedHosts);
   const preset = matchesDomain(host);
   const switchingMode = Object.hasOwn(badges, action);
 
   if (switchingMode) {
     await setMode(action, sites);
-  } else if (action === "add" || action === "remove") {
+  } else if (action === "add") {
+    if (preset) throw new Error(`${host} уже входит в основной список.`);
+    if (sites.has(host)) throw new Error(`${host} уже есть в вашем списке.`);
+    if (!host) throw new Error("Укажите домен.");
+    sites.add(host);
+    await saveSites(sites, addedHosts);
+  } else if (action === "remove") {
     if (!host || preset) throw new Error("Этот адрес нельзя изменить.");
-    if (action === "add") sites.add(host);
-    else sites.delete(host);
-    if (await getMode() === "proxy") await setMode("proxy", sites);
-    await chrome.storage.local.set({ addedHosts: [...sites] });
+    sites.delete(host);
+    await saveSites(sites, addedHosts);
   }
 
   const mode = await getMode();
